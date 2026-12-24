@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corsa Chiara</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14233b;--acc:#d7f23a;--line:#c5cfdc}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b30;--card:#182842;--ink:#eef3fa;--line:#34496b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,sans-serif}
+h1,h2{font-family:'Barlow Condensed',sans-serif;margin:0 0 8px}main{max-width:640px;margin:auto;padding:12px}
+#map{height:46vh;border-radius:12px}section{background:var(--card);border-radius:10px;padding:14px;margin-top:12px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;margin-top:6px}
+button{background:var(--acc);color:#14233b;font-weight:600;border:0}.row{display:flex;gap:8px}
+#bar{height:18px;border-radius:9px;position:relative;margin:10px 0}#run{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--ink);border-radius:6px}
+.big{font:700 30px/1.1 'Barlow Condensed',sans-serif}li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Corsa Chiara</h1>
+<div id="map"></div>
+<p id="msg" role="status">Cerco la tua posizione…</p>
+<div class="row"><input id="q" placeholder="Cerca un altro luogo"><button id="find" style="width:35%">Cerca</button></div>
+<div class="row"><button id="gps">La mia posizione</button><button id="draw">Disegna percorso</button></div>
+<section><h2>I tuoi percorsi</h2>
+<label>Importa una traccia GPX<input type="file" id="gpx" accept=".gpx"></label>
+<div class="row"><input id="name" placeholder="Nome del percorso" maxlength="40"><button id="save" style="width:35%">Salva</button></div>
+<select id="favs"></select><div class="row"><button id="open">Apri</button><button id="del">Elimina</button></div>
+<p id="fmsg" role="status">I preferiti restano solo su questo dispositivo.</p></section>
+<section><h2>Segnalazione rapida</h2>
+<select id="akind"><option>Cani liberi</option><option>Lavori in corso</option><option>Buche o fondo rovinato</option><option>Allagamento o ghiaccio</option><option>Luci spente</option></select>
+<button id="alert">Segnala sulla mappa</button><ul id="alist"></ul></section>
+<section>
+<h2>Il tuo allenamento</h2>
+<label>Partenza (ora del telefono)<input type="datetime-local" id="start"></label>
+<label>Durata in minuti<input type="number" id="dur" value="45" min="10" max="360"></label>
+</section>
+<section><div class="big" id="light">Luce: in attesa</div><div id="bar"><div id="run"></div></div><div id="sun"></div></section>
+<section><h2>Meteo e vento</h2><div id="meteo">In attesa della posizione.</div></section>
+<section><h2>Illuminazione e acqua</h2>
+<p>Sulla mappa: giallo = strada illuminata, rosso = non illuminata, grigio = dato mancante. Cerchi azzurri = fontanelle.</p>
+<div id="route">Tocca “Disegna percorso” e poi i punti sulla mappa.</div></section>
+<section><h2>La voce dei runner</h2><div id="mode"></div>
+<ul id="list"></ul>
+<p>Lascia un parere sul punto scelto. È visibile a tutti: non inserire dati personali.</p>
+<input id="nick" placeholder="Soprannome" maxlength="30">
+<select id="crowd"><option>Poco frequentato</option><option>Abbastanza frequentato</option><option>Molto frequentato</option></select>
+<select id="safe"><option value="5">Sicurezza 5/5</option><option value="4">Sicurezza 4/5</option><option value="3" selected>Sicurezza 3/5</option><option value="2">Sicurezza 2/5</option><option value="1">Sicurezza 1/5</option></select>
+<select id="water"><option>Fontanella: non so</option><option>Fontanella funzionante</option><option>Fontanella guasta</option><option>Nessuna fontanella</option></select>
+<textarea id="note" placeholder="Fondo, cani, traffico, orari migliori…" maxlength="300"></textarea>
+<button id="send">Pubblica parere</button>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// COMMUNITY CONDIVISA: crea un progetto su supabase.com, esegui nel suo SQL Editor:
+// create table feedback(id bigint generated always as identity primary key, created_at timestamptz default now(),
+//   lat float8, lon float8, nick text check(length(nick)<=30), crowd text, safe int check(safe between 1 and 5),
+//   water text, note text check(length(note)<=300));
+// alter table feedback enable row level security;
+// create policy leggi on feedback for select using (true);
+// create policy scrivi on feedback for insert with check (true);
+// per le segnalazioni rapide:
+// create table alerts(id bigint generated always as identity primary key, created_at timestamptz default now(),
+//   lat float8, lon float8, kind text check(length(kind)<=40));
+// alter table alerts enable row level security;
+// create policy leggi on alerts for select using (true);
+// create policy scrivi on alerts for insert with check (true);
+// poi incolla qui URL del progetto e chiave pubblica "anon" (mai la service_role):
+const SB_URL='', SB_KEY='';
+
+const $=id=>document.getElementById(id), shared=SB_URL&&SB_KEY;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const map=L.map('map').setView([42.5,12.5],5);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const osm=L.layerGroup().addTo(map), notes=L.layerGroup().addTo(map), path=L.polyline([],{weight:5,color:'#7b2ff7'}).addTo(map);
+let pos,weather,ways=[],drawing=false,seq=0;
+const me=L.circleMarker([0,0],{radius:9,color:'#14233b',fillColor:'#d7f23a',fillOpacity:1});
+const d=new Date();$('start').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+
+async function json(url,opt){const r=await fetch(url,opt);if(!r.ok)throw Error(r.status);return r.status==201?null:r.json()}
+
+function setPos(lat,lon,route){
+  pos={lat,lon};const n=++seq;me.setLatLng([lat,lon]).addTo(map);map.setView([lat,lon],15);
+  $('msg').textContent='Punto scelto. Tocca la mappa per cambiarlo.';
+  weather=null;ways=[];osm.clearLayers();path.setLatLngs(route||[]);drawing=reporting=false;$('draw').textContent='Disegna percorso';$('alert').textContent='Segnala sulla mappa';
+  let radius=1000;if(route){radius=Math.min(3000,Math.max(1000,...route.map(p=>map.distance([lat,lon],p)+100)));map.fitBounds(path.getBounds())}
+  $('route').textContent='Carico strade e fontanelle…';
+  loadWeather(n);loadOsm(n,radius);loadNotes();loadAlerts();
+}
+function locate(){
+  if(!navigator.geolocation){$('msg').textContent='GPS non disponibile: cerca un luogo.';return}
+  navigator.geolocation.getCurrentPosition(p=>setPos(p.coords.latitude,p.coords.longitude),
+    ()=>$('msg').textContent='Posizione non disponibile. Consenti il GPS, cerca un luogo o tocca la mappa.',{enableHighAccuracy:true,timeout:15000});
+}
+async function loadWeather(n){
+  $('meteo').textContent='Carico il meteo…';render();
+  try{const w=await json(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat}&longitude=${pos.lon}&hourly=temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=7`);
+    if(n==seq){weather=w;render()}}
+  catch{if(n==seq)$('meteo').textContent='Meteo non disponibile. Riprova scegliendo di nuovo il punto.'}
+}
+function render(){
+  $('light').textContent='Luce: in attesa';$('sun').textContent='';$('run').hidden=true;$('bar').style.background='var(--line)';
+  if(!weather)return;
+  const s=new Date($('start').value)/1000, e=s+Math.max(10,+$('dur').value||45)*60, D=weather.daily, H=weather.hourly;
+  let i=D.sunrise.findIndex((r,k)=>s<(D.sunrise[k+1]??r+86400)-21600);
+  const first=H.time.findIndex(t=>t+3600>s), idx=H.time.map((t,k)=>k).filter(k=>H.time[k]+3600>s&&H.time[k]<e);
+  if(i<0||first<0||!idx.length||s<H.time[0]){$('meteo').textContent='Scegli un orario entro i prossimi 6 giorni.';return}
+  const rise=D.sunrise[i],set=D.sunset[i],tw=1800;
+  const hm=t=>new Date(t*1000).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:weather.timezone});
+  $('light').textContent= s>=rise&&e<=set?'Luce naturale per tutta la corsa': s>=rise-tw&&e<=set+tw?'Finirai o partirai al crepuscolo':'Parte della corsa sarà al buio: porta una luce';
+  $('sun').textContent=`Alba ${hm(rise)}, tramonto ${hm(set)} (crepuscolo circa 30 min). Corsa ${hm(s)}–${hm(e)}.`;
+  const a=Math.min(s,rise-3600),b=Math.max(e,set+3600),p=t=>(t-a)/(b-a)*100;
+  $('bar').style.background=`linear-gradient(90deg,#23365c ${p(rise-tw)}%,#ffd45c ${p(rise)}%,#ffd45c ${p(set)}%,#23365c ${p(set+tw)}%)`;
+  Object.assign($('run').style,{left:p(s)+'%',width:p(e)-p(s)+'%'});$('run').hidden=false;
+  const max=k=>Math.round(Math.max(...idx.map(j=>H[k][j]))),min=k=>Math.round(Math.min(...idx.map(j=>H[k][j])));
+  const deg=H.wind_direction_10m[first],from=['nord','nord-est','est','sud-est','sud','sud-ovest','ovest','nord-ovest'][Math.round(deg/45)%8];
+  const t=min('apparent_temperature'),rain=max('precipitation_probability'),gust=max('wind_gusts_10m');
+  const tips=[t<5?'strati termici e guanti':t<12?'maglia a maniche lunghe':t>25?'acqua, cappello e ritmo tranquillo':'abbigliamento leggero'];
+  if(rain>40)tips.push('giacca antipioggia');if(gust>40)tips.push('attenzione alle raffiche e ai rami');if(max('uv_index')>=3)tips.push('crema solare');
+  $('meteo').innerHTML=`<div class="big">${min('temperature_2m')}–${max('temperature_2m')} °C, percepiti da ${t} °C</div>
+  <p>Pioggia: ${rain}%<br>Vento da ${from}, fino a ${max('wind_speed_10m')} km/h, raffiche ${gust} km/h<br>UV massimo: ${max('uv_index')}</p>
+  <p>Consiglio: ${tips.join(', ')}. In un giro ad anello, se puoi parti controvento (verso ${from}).</p>`;
+}
+async function loadOsm(n,radius){
+  const at=`(around:${Math.round(radius)},${pos.lat},${pos.lon})`;
+  const q=`[out:json][timeout:25];(node[amenity=drinking_water]${at};way[highway~"^(footway|path|cycleway|pedestrian|residential|living_street|track|tertiary|secondary|unclassified|service)$"]${at};);out tags geom;`;
+  try{const r=await json('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q})});
+    if(n!=seq)return;let water=0;
+    for(const x of r.elements){
+      if(x.type=='node'){water++;L.circleMarker([x.lat,x.lon],{radius:7,color:'#0784d1',fillOpacity:.8}).bindPopup('Fontanella (dato OpenStreetMap)').addTo(osm);continue}
+      const l=x.tags.lit, lit=!l?null:l!='no';ways.push({g:x.geometry,lit});
+      L.polyline(x.geometry.map(g=>[g.lat,g.lon]),{color:lit==null?'#888':lit?'#e8a900':'#d33',weight:3,opacity:.7,interactive:false}).addTo(osm);
+    }
+    $('route').textContent=`${water} fontanelle mappate entro ${(radius/1000).toFixed(1)} km dalla partenza. Disegna il percorso per stimare l’illuminazione.`;path.bringToFront();if(path.getLatLngs().length>1)analyze();
+  }catch{if(n==seq)$('route').textContent='Dati di strade e fontanelle non disponibili ora. Riprova tra poco.'}
+}
+function nearest(lat,lon){
+  const k=111320,c=Math.cos(lat*Math.PI/180)*k;let best=25,lit=null;
+  for(const w of ways)for(let i=1;i<w.g.length;i++){
+    const ax=(w.g[i-1].lon-lon)*c,ay=(w.g[i-1].lat-lat)*k,dx=(w.g[i].lon-lon)*c-ax,dy=(w.g[i].lat-lat)*k-ay;
+    const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),dist=Math.hypot(ax+t*dx,ay+t*dy);
+    if(dist<best){best=dist;lit=w.lit}
+  }
+  return lit;
+}
+function analyze(){
+  const P=path.getLatLngs(),c={true:0,false:0,null:0};let km=0,tot=0;
+  for(let i=1;i<P.length;i++){const m=map.distance(P[i-1],P[i]),n=Math.ceil(m/25);km+=m/1000;
+    for(let j=0;j<n;j++){const f=(j+.5)/n;c[nearest(P[i-1].lat+(P[i].lat-P[i-1].lat)*f,P[i-1].lng+(P[i].lng-P[i-1].lng)*f)]++;tot++}}
+  const pc=v=>tot?Math.round(v/tot*100):0;
+  $('route').textContent=`${km.toFixed(2)} km: illuminato ${pc(c.true)}%, non illuminato ${pc(c.false)}%, sconosciuto ${pc(c.null)}%.`;
+}
+async function loadNotes(){
+  if(!pos)return;const {lat,lon}=pos,a=.015,b=.02,n=seq;let rows=[];
+  try{
+    if(shared)rows=await json(`${SB_URL}/rest/v1/feedback?lat=gte.${lat-a}&lat=lte.${lat+a}&lon=gte.${lon-b}&lon=lte.${lon+b}&order=created_at.desc&limit=50`,{headers:{apikey:SB_KEY}});
+    else rows=JSON.parse(localStorage.getItem('cc')||'[]').filter(r=>Math.abs(r.lat-lat)<a&&Math.abs(r.lon-lon)<b);
+  }catch{$('list').innerHTML='<li>Pareri non disponibili ora.</li>';return}
+  if(n!=seq)return;notes.clearLayers();
+  $('list').innerHTML=rows.map(r=>{const h=`<b>${esc(r.nick||'Runner')}</b> (${new Date(r.created_at).toLocaleDateString('it-IT')}): ${esc(r.crowd)}, sicurezza ${+r.safe}/5. ${esc(r.water)}. ${esc(r.note)}`;
+    L.circleMarker([r.lat,r.lon],{radius:6,color:'#7b2ff7'}).bindPopup(h).addTo(notes);return `<li>${h}</li>`}).join('')||'<li>Nessun parere qui: scrivi il primo.</li>';
+}
+$('send').onclick=async()=>{
+  if(!pos){$('msg').textContent='Scegli prima un punto sulla mappa.';$('msg').scrollIntoView();return}
+  const r={lat:pos.lat,lon:pos.lon,nick:$('nick').value,crowd:$('crowd').value,safe:+$('safe').value,water:$('water').value,note:$('note').value};
+  $('send').disabled=true;
+  try{
+    if(shared)await json(SB_URL+'/rest/v1/feedback',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(r)});
+    else localStorage.setItem('cc',JSON.stringify([{...r,created_at:new Date()},...JSON.parse(localStorage.getItem('cc')||'[]')]));
+    $('note').value='';$('send').textContent='Parere pubblicato';loadNotes();
+  }catch{$('send').textContent='Non pubblicato, riprova'}
+  $('send').disabled=false;
+};
+let reporting=false;
+const alerts=L.layerGroup().addTo(map), read=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}};
+async function loadAlerts(){
+  const {lat,lon}=pos,n=seq,since=Date.now()-6048e5;let rows=[];alerts.clearLayers();$('alist').innerHTML='';
+  try{
+    if(shared)rows=await json(`${SB_URL}/rest/v1/alerts?lat=gte.${lat-.03}&lat=lte.${lat+.03}&lon=gte.${lon-.04}&lon=lte.${lon+.04}&created_at=gte.${new Date(since).toISOString()}&order=created_at.desc&limit=50`,{headers:{apikey:SB_KEY}});
+    else rows=read('ca').filter(r=>new Date(r.created_at)>since&&Math.abs(r.lat-lat)<.03&&Math.abs(r.lon-lon)<.04);
+  }catch{$('alist').innerHTML='<li>Segnalazioni non disponibili ora.</li>';return}
+  if(n!=seq)return;alerts.clearLayers();
+  $('alist').innerHTML=rows.map(r=>{const h=`${esc(r.kind)} (${new Date(r.created_at).toLocaleDateString('it-IT')})`;
+    L.circleMarker([r.lat,r.lon],{radius:9,color:'#d33',fillColor:'#ff8a00',fillOpacity:1}).bindPopup(h).addTo(alerts);return `<li>${h}</li>`}).join('')||'<li>Nessuna segnalazione negli ultimi 7 giorni.</li>';
+}
+async function report(p){
+  reporting=false;$('alert').textContent='Segnala sulla mappa';
+  const r={lat:p.lat,lon:p.lng,kind:$('akind').value};
+  try{
+    if(shared)await json(SB_URL+'/rest/v1/alerts',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(r)});
+    else localStorage.setItem('ca',JSON.stringify([{...r,created_at:new Date()},...read('ca')]));
+    $('msg').textContent='Segnalazione pubblicata.';loadAlerts();
+  }catch{$('msg').textContent='Segnalazione non pubblicata, riprova.'}
+}
+$('alert').onclick=()=>{
+  if(!pos){$('msg').textContent='Scegli prima un punto sulla mappa.';return}
+  reporting=!reporting;drawing=false;$('draw').textContent='Disegna percorso';
+  $('alert').textContent=reporting?'Annulla segnalazione':'Segnala sulla mappa';
+  if(reporting){$('msg').textContent='Tocca il punto esatto del problema.';$('map').scrollIntoView()}
+};
+function openRoute(pts){setPos(pts[0][0],pts[0][1],pts)}
+function listFavs(){$('favs').innerHTML=read('cf').map((f,i)=>`<option value="${i}">${esc(f.name)}</option>`).join('')||'<option value="">Nessun percorso salvato</option>'}
+function store(a){try{localStorage.setItem('cf',JSON.stringify(a));listFavs();return true}catch{$('fmsg').textContent='Impossibile salvare su questo dispositivo.'}}
+$('save').onclick=()=>{
+  const pts=path.getLatLngs().map(p=>[p.lat,p.lng]),name=$('name').value.trim();
+  if(pts.length<2||!name){$('fmsg').textContent='Disegna o importa un percorso e dagli un nome.';return}
+  if(store([...read('cf'),{name,pts}])){$('fmsg').textContent='Percorso salvato.';$('name').value=''}
+};
+$('open').onclick=()=>{const f=read('cf')[$('favs').value];if(f){openRoute(f.pts);$('map').scrollIntoView()}};
+$('del').onclick=()=>{const a=read('cf'),i=$('favs').value;if(i!==''){a.splice(+i,1);if(store(a))$('fmsg').textContent='Percorso eliminato.'}};
+$('gpx').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const x=new DOMParser().parseFromString(await file.text(),'text/xml');
+  let all=[...x.getElementsByTagName('trkpt')];if(!all.length)all=[...x.getElementsByTagName('rtept')];
+  const pts=[];
+  for(const p of all){const q=[parseFloat(p.getAttribute('lat')),parseFloat(p.getAttribute('lon'))];
+    if(q.every(Number.isFinite)&&(!pts.length||map.distance(pts.at(-1),q)>15))pts.push(q)}
+  e.target.value='';
+  if(pts.length<2){$('fmsg').textContent='Nel file non ho trovato una traccia valida.';return}
+  $('name').value=file.name.replace(/\.gpx$/i,'').slice(0,40);openRoute(pts);
+  $('fmsg').textContent='Traccia importata. Premi Salva per tenerla tra i preferiti.';$('map').scrollIntoView();
+};
+listFavs();
+$('mode').textContent=shared?'Pareri condivisi entro circa 1,5 km.':'Modalità di prova: i pareri restano solo su questo dispositivo.';
+$('gps').onclick=locate;
+$('draw').onclick=()=>{drawing=!drawing;reporting=false;$('alert').textContent='Segnala sulla mappa';if(drawing)path.setLatLngs([]);$('draw').textContent=drawing?'Termina percorso':'Disegna percorso'};
+map.on('click',e=>{if(reporting)report(e.latlng);else if(drawing&&pos){path.addLatLng(e.latlng);analyze()}else setPos(e.latlng.lat,e.latlng.lng)});
+$('find').onclick=async()=>{
+  try{const r=await json('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent($('q').value));
+    if(r[0])setPos(+r[0].lat,+r[0].lon);else $('msg').textContent='Luogo non trovato: aggiungi la città.'}
+  catch{$('msg').textContent='Ricerca non disponibile ora.'}
+};
+$('start').onchange=$('dur').oninput=render;
+locate();
+</script>
+</body>
+</html>
