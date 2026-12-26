@@ -3,47 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Corsa Chiara</title>
+<link rel="icon" href="icona.png">
+<link rel="apple-touch-icon" href="icona.png">
+<title>The Running Community</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <style>
-:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14233b;--acc:#d7f23a;--line:#c5cfdc}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1b30;--card:#182842;--ink:#eef3fa;--line:#34496b}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,sans-serif}
-h1,h2{font-family:'Barlow Condensed',sans-serif;margin:0 0 8px}main{max-width:640px;margin:auto;padding:12px}
-#map{height:46vh;border-radius:12px}section{background:var(--card);border-radius:10px;padding:14px;margin-top:12px}
-input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;margin-top:6px}
-button{background:var(--acc);color:#14233b;font-weight:600;border:0}.row{display:flex;gap:8px}
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--ink:#14233b;--line:#c5cfdc;--hi:#14233b}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b30;--card:#182842;--ink:#eef3fa;--line:#34496b;--hi:#d7f23a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,sans-serif}
+h1,h2{font-family:'Barlow Condensed',sans-serif;margin:0 0 8px}h2{font-size:23px}h2 i{color:var(--hi);width:32px}
+main{max-width:640px;margin:auto;padding:12px 12px 110px}
+header{background:#fff;border-radius:22px;overflow:hidden;margin-bottom:12px;box-shadow:0 6px 20px #1d183814}header h1{margin:0}header img{display:block;width:100%;max-height:230px;object-fit:contain}
+#map{height:46vh;border-radius:20px;box-shadow:0 8px 24px #1d183826}
+section{background:var(--card);border-radius:20px;padding:18px;margin-top:14px;box-shadow:0 6px 20px #1d183814}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:11px;width:100%;margin-top:8px}
+button{background:#d7f23a;color:#14233b;font-weight:600;border:0;cursor:pointer}
+#gps,#draw,#open,#del,.rm{background:var(--card);color:var(--hi);border:2px solid var(--hi)}.rm{width:auto;padding:4px 12px;margin:0 0 0 8px;font-size:14px}
+.row{display:flex;gap:8px}
 #bar{height:18px;border-radius:9px;position:relative;margin:10px 0}#run{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--ink);border-radius:6px}
-.big{font:700 30px/1.1 'Barlow Condensed',sans-serif}li{margin-bottom:6px}
+.big{font:700 30px/1.1 'Barlow Condensed',sans-serif}li{margin-bottom:8px}
+.water{display:grid;place-items:center;background:#fff;border:3px solid #0784d1;border-radius:50%;font-size:17px}
+nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:620px;margin:auto;z-index:2000;display:flex;gap:2px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:0 8px 28px #0004}
+nav button{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;background:none;color:var(--ink);margin:0;padding:8px 0;font-size:11px;border-radius:20px}nav i{display:block;font-size:21px;margin-bottom:3px}
+nav button[aria-current]{background:#d7f23a;color:#14233b}
+#races{list-style:none;padding:0}#races li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}#races span{flex:1}#races b{color:var(--hi)}
+.ic{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--bg);font-size:21px;color:var(--hi)}
 </style>
 </head>
 <body>
 <main>
-<h1>Corsa Chiara</h1>
+<header><h1><img src="logo.jpg" alt="The Running Community"></h1></header>
+<div id="geo">
 <div id="map"></div>
 <p id="msg" role="status">Cerco la tua posizione…</p>
 <div class="row"><input id="q" placeholder="Cerca un altro luogo"><button id="find" style="width:35%">Cerca</button></div>
 <div class="row"><button id="gps">La mia posizione</button><button id="draw">Disegna percorso</button></div>
-<section><h2>I tuoi percorsi</h2>
+</div>
+<section data-tab="percorsi"><h2>I tuoi percorsi</h2>
 <label>Importa una traccia GPX<input type="file" id="gpx" accept=".gpx"></label>
 <div class="row"><input id="name" placeholder="Nome del percorso" maxlength="40"><button id="save" style="width:35%">Salva</button></div>
 <select id="favs"></select><div class="row"><button id="open">Apri</button><button id="del">Elimina</button></div>
 <p id="fmsg" role="status">I preferiti restano solo su questo dispositivo.</p></section>
-<section><h2>Segnalazione rapida</h2>
+<section data-tab="community"><h2>Segnalazione rapida</h2>
 <select id="akind"><option>Cani liberi</option><option>Lavori in corso</option><option>Buche o fondo rovinato</option><option>Allagamento o ghiaccio</option><option>Luci spente</option></select>
 <button id="alert">Segnala sulla mappa</button><ul id="alist"></ul></section>
-<section>
+<section data-tab="allena">
 <h2>Il tuo allenamento</h2>
 <label>Partenza (ora del telefono)<input type="datetime-local" id="start"></label>
 <label>Durata in minuti<input type="number" id="dur" value="45" min="10" max="360"></label>
 </section>
-<section><div class="big" id="light">Luce: in attesa</div><div id="bar"><div id="run"></div></div><div id="sun"></div></section>
-<section><h2>Meteo e vento</h2><div id="meteo">In attesa della posizione.</div></section>
-<section><h2>Illuminazione e acqua</h2>
-<p>Sulla mappa: giallo = strada illuminata, rosso = non illuminata, grigio = dato mancante. Cerchi azzurri = fontanelle.</p>
+<section data-tab="allena"><div class="big" id="light">Luce: in attesa</div><div id="bar"><div id="run"></div></div><div id="sun"></div></section>
+<section data-tab="allena"><h2>Meteo e vento</h2><div id="meteo">In attesa della posizione.</div></section>
+<section data-tab="mappa"><h2>Illuminazione e acqua</h2>
+<p>Sulla mappa: giallo = strada illuminata, rosso = non illuminata, grigio = dato mancante. 💧 = fontanella.</p>
 <div id="route">Tocca “Disegna percorso” e poi i punti sulla mappa.</div></section>
-<section><h2>La voce dei runner</h2><div id="mode"></div>
+<section data-tab="gare"><h2>Calendario gare 2027</h2>
+<select id="area"><option value="I">Italia</option><option value="E">Europa</option></select>
+<select id="km"><option value="42">Maratona (42,195 km)</option><option value="21">Mezza maratona (21,097 km)</option></select>
+<input id="rq" placeholder="Cerca gara o città"><p id="count"></p><ul id="races"></ul>
+<p>* = da confermare. Verifica sempre data e dettagli con l’organizzatore.</p></section>
+<section data-tab="community"><h2>La voce dei runner</h2><div id="mode"></div>
 <ul id="list"></ul>
 <p>Lascia un parere sul punto scelto. È visibile a tutti: non inserire dati personali.</p>
 <input id="nick" placeholder="Soprannome" maxlength="30">
@@ -54,6 +75,13 @@ button{background:var(--acc);color:#14233b;font-weight:600;border:0}.row{display
 <button id="send">Pubblica parere</button>
 </section>
 </main>
+<nav>
+<button data-go="mappa"><i class="fa-solid fa-map"></i>Mappa</button>
+<button data-go="allena"><i class="fa-solid fa-stopwatch"></i>Allenamento</button>
+<button data-go="percorsi"><i class="fa-solid fa-route"></i>Percorsi</button>
+<button data-go="gare"><i class="fa-solid fa-flag-checkered"></i>Gare</button>
+<button data-go="community"><i class="fa-solid fa-users"></i>Community</button>
+</nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // COMMUNITY CONDIVISA: crea un progetto su supabase.com, esegui nel suo SQL Editor:
@@ -69,6 +97,8 @@ button{background:var(--acc);color:#14233b;font-weight:600;border:0}.row{display
 // alter table alerts enable row level security;
 // create policy leggi on alerts for select using (true);
 // create policy scrivi on alerts for insert with check (true);
+// create policy elimina on alerts for delete using (true);
+// grant select, insert on feedback, alerts to anon; grant delete on alerts to anon;
 // poi incolla qui URL del progetto e chiave pubblica "anon" (mai la service_role):
 const SB_URL='', SB_KEY='';
 
@@ -131,7 +161,7 @@ async function loadOsm(n,radius){
   try{const r=await json('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q})});
     if(n!=seq)return;let water=0;
     for(const x of r.elements){
-      if(x.type=='node'){water++;L.circleMarker([x.lat,x.lon],{radius:7,color:'#0784d1',fillOpacity:.8}).bindPopup('Fontanella (dato OpenStreetMap)').addTo(osm);continue}
+      if(x.type=='node'){water++;L.marker([x.lat,x.lon],{icon:L.divIcon({className:'water',html:'💧',iconSize:[30,30]})}).bindPopup('Fontanella (dato OpenStreetMap)').addTo(osm);continue}
       const l=x.tags.lit, lit=!l?null:l!='no';ways.push({g:x.geometry,lit});
       L.polyline(x.geometry.map(g=>[g.lat,g.lon]),{color:lit==null?'#888':lit?'#e8a900':'#d33',weight:3,opacity:.7,interactive:false}).addTo(osm);
     }
@@ -185,7 +215,17 @@ async function loadAlerts(){
   }catch{$('alist').innerHTML='<li>Segnalazioni non disponibili ora.</li>';return}
   if(n!=seq)return;alerts.clearLayers();
   $('alist').innerHTML=rows.map(r=>{const h=`${esc(r.kind)} (${new Date(r.created_at).toLocaleDateString('it-IT')})`;
-    L.circleMarker([r.lat,r.lon],{radius:9,color:'#d33',fillColor:'#ff8a00',fillOpacity:1}).bindPopup(h).addTo(alerts);return `<li>${h}</li>`}).join('')||'<li>Nessuna segnalazione negli ultimi 7 giorni.</li>';
+    const box=document.createElement('div'),btn=document.createElement('button');box.innerHTML=h;btn.className='rm';btn.textContent='Elimina';btn.onclick=()=>removeAlert(r);box.append(btn);
+    L.circleMarker([r.lat,r.lon],{radius:9,color:'#d33',fillColor:'#ff8a00',fillOpacity:1}).bindPopup(box).addTo(alerts);return `<li>${h}<button class="rm">Elimina</button></li>`}).join('')||'<li>Nessuna segnalazione negli ultimi 7 giorni.</li>';
+  $('alist').querySelectorAll('.rm').forEach((b,i)=>b.onclick=()=>removeAlert(rows[i]));
+}
+async function removeAlert(r){
+  if(!confirm('Eliminare la segnalazione “'+r.kind+'”?'))return;
+  try{
+    if(shared){const d=await json(`${SB_URL}/rest/v1/alerts?id=eq.${+r.id}`,{method:'DELETE',headers:{apikey:SB_KEY,Prefer:'return=representation'}});if(!d.length)throw Error()}
+    else localStorage.setItem('ca',JSON.stringify(read('ca').filter(x=>x.created_at!==r.created_at)));
+    $('msg').textContent='Segnalazione eliminata.';loadAlerts();
+  }catch{alert('Segnalazione non eliminata, riprova.')}
 }
 async function report(p){
   reporting=false;$('alert').textContent='Segnala sulla mappa';
@@ -225,6 +265,21 @@ $('gpx').onchange=async e=>{
   $('fmsg').textContent='Traccia importata. Premi Salva per tenerla tra i preferiti.';$('map').scrollIntoView();
 };
 listFavs();
+const RACES={I42:`0117 Maratona di Ragusa;0131 Portofino Marathon, Rapallo;0207 Maratona Maga Circe, Sabaudia;0214 Barletta Marathon;0214 White Marble Marathon, Carrara;0221 Maratona di San Valentino, Terni;0221 Verdi Marathon, Salsomaggiore;0221 Maratona sulla Sabbia, San Benedetto del Tronto*;0228 Ferrara Marathon;0307 Bologna Marathon;0307 Strasimeno Marathon;0314 Brescia Art Marathon;0314 Run Rome The Marathon;0321 Cervia Marathon;0404 Milano Marathon;0411 Maratona del Lamone, Russi;0411 Lake Garda 42, Limone;0411 Sardinia Marathon, Torralba;0411 Maratona dei Laghi, Angera;0418 Rimini Marathon;0418 Maratona di Padova;0418 Marsala Marathon;0501 Maratona del Riso, Santhià;0502 Trieste 42K;0509 Collemar-athon;0509 Elba Marathon;0605 Mytho Marathon, Grado;0703 Primiero Dolomiti Marathon;0711 Ecomaratona del Ventasso*;0801 La Filippide, Chiaramonte Gulfi;0919 Maratona dei 6 Comuni, Villaverla;0926 Maratona del Mugello;0926 Maratona D’Annunziana, Pescara;1004 La Maratona a Bergamo;1010 Maratona Reale, Venaria;1010 Eco Maratona Pratese;1017 Parma Marathon;1017 Ecomaratona del Chianti Classico*;1024 Venicemarathon;1024 Neapolis Marathon;1024 Ecomaratona del Barbaresco, Alba;1107 Torino City Marathon;1107 Lago Maggiore Marathon;1114 Maratona di Ravenna;1114 Palermo Marathon;1114 Due Mari Marathon, Taranto;1121 Verona Run Marathon;1121 San Francesco Marathon, Assisi;1128 Firenze Marathon;1205 Sanremo Marathon;1205 Maratona di Latina;1212 Maratona di Reggio Emilia;1212 Catania Marathon;1219 Maratona di Pisa`,I21:`0106 Mezza sul Brembo, Dalmine;0106 Maratonina dei Magi, San Benedetto del Tronto;0110 StraGardaLake, Desenzano;0117 Straragusa;0117 Losa Experience 21K, Arconate;0117 Maratonina Falconeri, Monteforte d’Alpone;0124 iRun21 Vicenza;0124 Montecatini Half Marathon;0124 Valli e Pinete, Ravenna;0124 Novara Half Marathon;0131 Due Perle, Santa Margherita Ligure;0131 Bergamo21;0131 MezzaCiocia…ra, Frosinone;0131 La Mezza di Garda;0131 Maratonina dello Jonio, Gallipoli;0131 Faenza Half Marathon;0131 Nuceria Paganorum Half, Nocera Inferiore;0207 Rovigo in Love;0207 Mezza del Castello, Vittuone;0207 Maratonina di Centobuchi;0207 Sempredicorsa Forlì;0214 Romeo & Giulietta, Verona;0214 World Running Academy Half, Carrara;0214 Maratonina dei Nebrodi, Sant’Agata;0214 Barletta Half Marathon;0214 Corri Fregene;0214 Mezza di Oristano;0214 Maratonina dei 6 Ponti, Agliana;0221 Napoli City Half;0221 Mezza di San Valentino, Terni;0221 Mezza di Scandicci;0221 Mezza del Marchesato, Saluzzo;0221 Verdi Half, Salsomaggiore;0221 Eufemio da Messina;0221 Agnolotto Half, Trecate;0228 RomaOstia;0228 Ferrara Half;0228 Maratonina del Golfo, Gela;0228 Vercelli Half;0228 Lecco City Half;0307 Run For Life, Monza;0307 Strasimeno Half;0307 Maratonina della Vittoria, Vittorio Veneto;0307 Lago Maggiore Half, Verbania;0307 Derthona Half, Tortona;0307 Mare&Sale, Margherita di Savoia;0307 Mezza di Primavera, Ciriè;0307 Run Tune Up, Bologna;0307 Maratonina di Treviglio;0307 Mezza di Imperia;0314 Mezza d’Italia, Maranello-Modena;0314 Brescia Half;0314 Mezza di Termini Imerese;0314 Stracivitanova;0314 Maratonina di Brugnera;0314 Scarpadoro, Vigevano;0321 Stramilano;0321 Cervia Run;0321 Dogi’s Half, Dolo;0321 21k tra Storia e Natura, Acaya;0321 Mezza di Agrigento;0321 La 21 di Reggio Emilia;0321 Half Marathon Vinci;0404 ScoglittiRace, Vittoria;0404 Mezza del Metauro, Fossombrone;0404 Half Marathon Firenze;0404 Partanna–Selinunte;0404 Mezza di Latina;0404 Mezza di Alessandria;0404 Mezza del Sulcis, Santadi;0404 Terre a Levante, Andrano;0411 La Mezza di Asti;0411 Mezza Due Laghi, Gravellona Toce;0411 Mezza dei Fiori, San Benedetto del Tronto;0411 Terni Half;0411 La Mezza di Torino;0411 Mezza dei Laghi, Angera;0411 Agropoli Paestum;0411 Bossoni Half, Orzinuovi;0411 Lake Garda 21K, Arco;0418 Varese Kormed Half;0418 La Mezza di Cremona;0418 Prato Half;0418 Mezza del Crati, Cosenza;0418 Mezza di Genova;0418 Padova Half;0418 Marsala Half;0418 Rimini Half;0418 Eset Dk Race, Monza;0425 Mezza di Ostuni;0425 Conero Running, Numana;0425 Orbetello Half;0427 Chia Sardinia Half;0501 Mezza del Riso, Santhià;0502 Olbia21;0502 Med Marathon, Bari;0502 Maratonina di Terrasini;0502 Lucca Half;0502 Trieste 21K;0502 LugoRun;0502 Formia-Gaeta;0508 Comacchio Half;0509 Half ColleMar-athon;0509 Placentia Half, Piacenza;0509 Bibione Half;0509 Mezza dell’Isola d’Elba;0509 Mezza del Mugello;0516 Mezza di Capo d’Orlando;0516 Straforlì;0516 Mezza del Naviglio, Cernusco;0516 Maratonina del Mare, Pescara;0522 Jesolo Moonlight;0523 Omphalos Half, Marotta;0523 Stracittadina L’Aquila;0529 Maratonina dei Laghi, Bellaria;0529 Run for the Whales, Sanremo;0530 Aosta 21k;0530 Mezza della Memoria, Palermo;0602 Lago d’Iseo Half;0625 Run the Night, Cuneo;0704 Mezza dell’Alpe di Siusi;0912 Guastalla Half;0912 Mezza Alzheimer, Cesenatico;0912 Parma Mezza Maratona;0912 Dolomitica Run, Pinzolo;0919 Ravenna Park Race;0919 M6C 21K, Villaverla;0919 Mezza del Piceno Fermano;0919 Maratonina di Udine;0919 Licata Half;0926 Pantano Half, Pignola;0926 Trento Half;0926 River Run Valtellina, Sondrio;0926 Mezza Padana;0926 Passi di Legalità, Misiliscemi;0926 Buter e Formai, Gattatico;1003 Mantova Half;1003 Empoli Half;1003 Telesia Half;1003 Overborders Bibione-Lignano;1003 Andersenrun, Sestri Levante;1003 Alghero Half;1003 Hipporun Vinovo;1003 Perla del Tirreno, Cefalù;1003 Tin Bota, Forlì;1004 21K di Avezzano;1010 GO&GO Half, Gorizia;1010 La Mezza di Treviso;1010 Villa Manin Half;1010 Half Lago d’Orta;1010 Trofeo Sale & Saline, Trapani;1010 Una Corsa da Re, Venaria;1010 Corripavia;1010 Tranincorsa;1010 Pisa Half;1010 Io21Zero97, Breno;1010 Half dello Stretto, Messina;1017 Brescia Park Run;1017 Rome Half Marathon;1017 Palermo International Half;1017 Mezza della Ceramica, Assemini;1017 Meda Urban Race;1024 Neapolis Half;1024 Varese City Run;1024 Mezza del Volo, Galatina;1024 Maratonina Blu Jonio, Riposto;1024 Venice Half;1024 Mezza e Dieci, Torino;1024 Mezza di Ascoli;1031 Laus Half, Lodi;1031 Maratonina di Arezzo;1031 Egnazia Half;1031 Mezza di Foligno;1031 RunRivieraRun, Finale Ligure;1031 Costa dei Trabocchi Half;1031 Strasalerno;1031 Monza Half;1031 La Mezza del Borgo, Noto;1107 Torino City Half;1107 Maratonina di Busto Arsizio;1107 Co.Ro. Half, Corigliano;1107 Strataranto;1107 Lago Maggiore Mezza;1107 Mezza di Palmanova;1107 Padenghe Half;1107 Livorno Half;1107 Portogruaro Half;1114 Maratonina di Crema;1114 Mezza delle due Province, Rosolini;1114 Mezza della Grecìa Salentina;1114 Palermo TUI Half;1114 Ravenna Half;1114 Garda Trentino Half;1121 Half Riviera, Grottammare;1121 Reggia-Reggia, Caserta;1121 21k San Francesco, Assisi;1121 Maratonina di Uta;1121 Verona Run Half;1121 Savona Half;1128 Maratonina di San Biagio;1128 Francavilla al Mare Half;1128 Half Mazara;1128 Milano Half;1128 Fiumicino Half;1205 Mezza di Monopoli;1205 Cagliari Respira;1205 Como Lake Half;1205 21 d’Inverno, Volpiano;1205 Sanremo Half;1208 Mezza di San Miniato;1212 Invernalissima, Bastia Umbra;1212 Catania Half;1212 Salento Half, Collepasso;1212 Mezza del Tricolore, Reggio Emilia;1212 Fatica di Ercole, Policoro;1212 Magna Grecia Half, Soverato;1219 La Pisanina, Pisa;1219 Arancia di Ribera Half;1219 Maratonina della Città Murata, Cittadella;1219 Corrida del Progresso, Castel Maggiore`,E42:`0221 Siviglia, Spagna;0314 Barcellona, Spagna;0404 Parigi, Francia;0418 Vienna, Austria;0424 Londra, Regno Unito (24 e 25);0425 Amburgo, Germania;0509 Copenaghen, Danimarca;0926 Berlino, Germania;1031 Amsterdam, Paesi Bassi;1205 Valencia, Spagna*`,E21:`0214 Barcellona, Spagna;0307 Lisbona, Portogallo;0307 Parigi, Francia*;0314 Varsavia, Polonia*;0321 Francoforte, Germania;0403 Praga, Rep. Ceca;0404 Berlino, Germania;0919 Copenaghen, Danimarca;1003 Cardiff, Regno Unito;1024 Valencia, Spagna`};
+// Solo link diretti trovati online. Formato: 'Nome gara':['https://sito',ig('profilo')]. Senza link, nessuna icona.
+// Profili Instagram trovati online: 'Nome gara':'profilo'
+const LINKS={'Run Rome The Marathon':'runrome_themarathon','Venicemarathon':'venicemarathon_official','Venice Half':'venicemarathon_official','Torino City Marathon':'torinocitymarathon','Torino City Half':'torinocitymarathon','Firenze Marathon':'firenzemarathon','Napoli City Half':'napolirunning','Bologna Marathon':'bolognamarathon','Run Tune Up, Bologna':'bolognamarathon','Maratona di Ravenna':'ravennarunnersclub','Ravenna Half':'ravennarunnersclub','Maratona di San Valentino, Terni':'maratonadisanvalentino','Mezza di San Valentino, Terni':'maratonadisanvalentino','Romeo & Giulietta, Verona':'romeogiulietta_runhalfmarathon','Verona Run Marathon':'verona_run_marathon','Verona Run Half':'verona_run_marathon','Trento Half':'trento_runningfestival','E42Berlino, Germania':'berlinmarathon','E42Londra, Regno Unito (24 e 25)':'londonmarathon','E42Parigi, Francia':'ParisMarathon','E42Valencia, Spagna':'maratonvalencia'};
+const icon=(url,cls,label)=>`<a class="ic" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}"><i class="${cls}"></i></a>`;
+function listRaces(){
+  const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10),f=$('rq').value.toLowerCase();
+  const list=RACES[$('area').value+$('km').value].split(';').map(r=>({day:`2027-${r.slice(0,2)}-${r.slice(2,4)}`,name:r.slice(5)}))
+    .filter(r=>r.day>=today&&r.name.toLowerCase().includes(f));
+  $('count').textContent=list.length+' gare in elenco';
+  $('races').innerHTML=list.map(r=>{const n=r.name.replace('*',''),p=LINKS[$('area').value+$('km').value+n]||LINKS[n];
+    return `<li><span><b>${r.day.slice(8)}/${r.day.slice(5,7)}</b> ${esc(r.name)}</span>${p?icon('https://www.instagram.com/'+p+'/','fa-brands fa-instagram','Instagram di '+n):''}</li>`}).join('');
+}
+$('rq').oninput=listRaces;
+$('area').onchange=$('km').onchange=listRaces;listRaces();
 $('mode').textContent=shared?'Pareri condivisi entro circa 1,5 km.':'Modalità di prova: i pareri restano solo su questo dispositivo.';
 $('gps').onclick=locate;
 $('draw').onclick=()=>{drawing=!drawing;reporting=false;$('alert').textContent='Segnala sulla mappa';if(drawing)path.setLatLngs([]);$('draw').textContent=drawing?'Termina percorso':'Disegna percorso'};
@@ -235,6 +290,17 @@ $('find').onclick=async()=>{
   catch{$('msg').textContent='Ricerca non disponibile ora.'}
 };
 $('start').onchange=$('dur').oninput=render;
+function show(t){
+  document.querySelectorAll('section[data-tab]').forEach(e=>e.hidden=e.dataset.tab!=t);
+  $('geo').hidden=$('msg').hidden=t=='allena'||t=='gare';
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.go==t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  scrollTo(0,0);map.invalidateSize();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.go));
+const ICONS=['fa-route','fa-triangle-exclamation','fa-stopwatch','fa-cloud-sun-rain','fa-lightbulb','fa-flag-checkered','fa-comments'];
+['I tuoi percorsi','Segnalazione rapida','Il tuo allenamento','Meteo e vento','Illuminazione e acqua','Calendario gare 2027','La voce dei runner'].forEach((t,i)=>{
+  const h=[...document.querySelectorAll('h2')].find(e=>e.textContent==t);if(h)h.insertAdjacentHTML('afterbegin',`<i class="fa-solid ${ICONS[i]}"></i>`)});
+show('mappa');
 locate();
 </script>
 </body>
